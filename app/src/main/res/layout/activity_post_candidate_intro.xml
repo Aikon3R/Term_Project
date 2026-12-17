@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="20dp"
+    tools:context=".PostCandidateIntroActivity">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingBottom="16dp">
+
+        <Button
+            android:id="@+id/btnBack"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="← Back"
+            style="?attr/materialButtonOutlinedStyle"
+            android:textColor="@color/primary_navy" />
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Post Candidate Intro"
+            android:textAlignment="center"
+            android:textSize="18sp"
+            android:textStyle="bold"
+            android:textColor="@color/primary_navy" />
+
+        <View
+            android:layout_width="70dp"
+            android:layout_height="1dp" />
+    </LinearLayout>
+
+    <EditText
+        android:id="@+id/etHeadline"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:hint="Headline (e.g. Android Developer)"
+        android:inputType="text"
+        android:layout_marginTop="12dp" />
+
+    <EditText
+        android:id="@+id/etSkills"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:hint="Skills (e.g. Java, Kotlin, Room)"
+        android:inputType="text"
+        android:layout_marginTop="12dp" />
+
+    <EditText
+        android:id="@+id/etBio"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:hint="Bio &amp; Availability details..."
+        android:inputType="textMultiLine"
+        android:gravity="top"
+        android:layout_marginTop="12dp" />
+
+    <Button
+        android:id="@+id/btnSubmitIntro"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Publish Intro"
+        android:backgroundTint="@color/primary_navy"
+        android:layout_marginTop="16dp" />
+
+</LinearLayout>

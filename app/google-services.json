@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "955974363027",
+    "project_id": "jm-bmp",
+    "storage_bucket": "jm-bmp.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:955974363027:android:9a08098b37431e5b9d6a66",
+        "android_client_info": {
+          "package_name": "canvas.dankook.ac.jobmatchapp"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCtYn2uk33My2Wo8XHqNKykqEjL9tPiv9E"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
