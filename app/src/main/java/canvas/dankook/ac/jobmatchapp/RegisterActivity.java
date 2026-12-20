@@ -16,6 +16,9 @@ import com.google.android.gms.tasks.OnCompleteListener;
 import com.google.android.gms.tasks.Task;
 import com.google.firebase.auth.AuthResult;
 import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException;
+import com.google.firebase.auth.FirebaseAuthUserCollisionException;
+import com.google.firebase.auth.FirebaseAuthWeakPasswordException;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.FirebaseFirestore;
 
@@ -60,7 +63,13 @@ public class RegisterActivity extends AppCompatActivity {
                     return;
                 }
 
+                if (password.length() < 6) {
+                    tvError.setText("Password must be at least 6 characters");
+                    return;
+                }
+
                 tvError.setText("");
+                btnRegister.setEnabled(false);
 
                 // Register user with Firebase Authentication
                 mAuth.createUserWithEmailAndPassword(email, password)
@@ -84,6 +93,7 @@ public class RegisterActivity extends AppCompatActivity {
                                                     @Override
                                                     public void onComplete(@NonNull Task<Void> firestoreTask) {
                                                         // Proceed to HomeActivity regardless of Firestore rules/network success
+                                                        ProfileCache.save(RegisterActivity.this, email, name, role);
                                                         SharedPreferences prefs = getSharedPreferences("JobMatchPrefs", MODE_PRIVATE);
                                                         SharedPreferences.Editor editor = prefs.edit();
                                                         editor.putBoolean("is_logged_in", true);
@@ -102,7 +112,17 @@ public class RegisterActivity extends AppCompatActivity {
                                                 });
                                     }
                                 } else {
-                                    tvError.setText("Registration failed: " + (task.getException() != null ? task.getException().getMessage() : "Unknown error"));
+                                    btnRegister.setEnabled(true);
+                                    Exception e = task.getException();
+                                    if (e instanceof FirebaseAuthUserCollisionException) {
+                                        tvError.setText("An account with this email already exists. Go back and log in, or use \"Forgot password?\".");
+                                    } else if (e instanceof FirebaseAuthWeakPasswordException) {
+                                        tvError.setText("Password is too weak. Use at least 6 characters.");
+                                    } else if (e instanceof FirebaseAuthInvalidCredentialsException) {
+                                        tvError.setText("Please enter a valid email address.");
+                                    } else {
+                                        tvError.setText(LoginActivity.describeError(e));
+                                    }
                                 }
                             }
                         });

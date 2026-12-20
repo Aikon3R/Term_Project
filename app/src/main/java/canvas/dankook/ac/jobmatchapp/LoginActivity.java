@@ -3,18 +3,17 @@ package canvas.dankook.ac.jobmatchapp;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Bundle;
-import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.TextView;
 
-import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 
-import com.google.android.gms.tasks.OnCompleteListener;
-import com.google.android.gms.tasks.Task;
-import com.google.firebase.auth.AuthResult;
+import com.google.firebase.FirebaseNetworkException;
+import com.google.firebase.FirebaseTooManyRequestsException;
 import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException;
+import com.google.firebase.auth.FirebaseAuthInvalidUserException;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
@@ -22,7 +21,7 @@ import com.google.firebase.firestore.FirebaseFirestore;
 public class LoginActivity extends AppCompatActivity {
 
     private EditText etEmail, etPassword;
-    private Button btnLogin, btnGoToRegister;
+    private Button btnLogin, btnGoToRegister, btnForgotPassword;
     private TextView tvError;
     private FirebaseAuth mAuth;
     private FirebaseFirestore db;
@@ -39,85 +38,128 @@ public class LoginActivity extends AppCompatActivity {
         etPassword = findViewById(R.id.etPassword);
         btnLogin = findViewById(R.id.btnLogin);
         btnGoToRegister = findViewById(R.id.btnGoToRegister);
+        btnForgotPassword = findViewById(R.id.btnForgotPassword);
         tvError = findViewById(R.id.tvError);
 
-        btnLogin.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                String email = etEmail.getText().toString().trim();
-                String password = etPassword.getText().toString().trim();
+        btnLogin.setOnClickListener(v -> attemptLogin());
 
-                if (email.isEmpty() || password.isEmpty()) {
-                    tvError.setText("Please enter email and password");
-                    return;
-                }
+        btnGoToRegister.setOnClickListener(v ->
+                startActivity(new Intent(LoginActivity.this, RegisterActivity.class)));
 
-                tvError.setText("");
+        btnForgotPassword.setOnClickListener(v -> sendResetEmail());
+    }
 
-                // Sign in with Firebase Authentication
-                mAuth.signInWithEmailAndPassword(email, password)
-                        .addOnCompleteListener(LoginActivity.this, new OnCompleteListener<AuthResult>() {
-                            @Override
-                            public void onComplete(@NonNull Task<AuthResult> task) {
-                                if (task.isSuccessful()) {
-                                    FirebaseUser firebaseUser = mAuth.getCurrentUser();
-                                    if (firebaseUser != null) {
-                                        String uid = firebaseUser.getUid();
+    private void attemptLogin() {
+        String email = etEmail.getText().toString().trim();
+        // Trimmed the same way as at registration, so existing accounts still match
+        String password = etPassword.getText().toString().trim();
 
-                                        // Read user profile data from Cloud Firestore database (with fallback)
-                                        db.collection("users").document(uid).get()
-                                                .addOnCompleteListener(new OnCompleteListener<DocumentSnapshot>() {
-                                                    @Override
-                                                    public void onComplete(@NonNull Task<DocumentSnapshot> task) {
-                                                        String name = "User";
-                                                        String role = "candidate";
+        if (email.isEmpty() || password.isEmpty()) {
+            tvError.setText("Please enter email and password");
+            return;
+        }
 
-                                                        if (task.isSuccessful() && task.getResult() != null) {
-                                                            DocumentSnapshot document = task.getResult();
-                                                            if (document.exists()) {
-                                                                String fetchedName = document.getString("name");
-                                                                String fetchedRole = document.getString("role");
-                                                                if (fetchedName != null) name = fetchedName;
-                                                                if (fetchedRole != null) role = fetchedRole;
-                                                            } else {
-                                                                if (email.contains("@")) {
-                                                                    name = email.split("@")[0];
-                                                                }
-                                                            }
-                                                        }
+        tvError.setText("");
+        btnLogin.setEnabled(false);
+        btnLogin.setText("Logging in...");
 
-                                                        // Save login state in SharedPreferences
-                                                        SharedPreferences prefs = getSharedPreferences("JobMatchPrefs", MODE_PRIVATE);
-                                                        SharedPreferences.Editor editor = prefs.edit();
-                                                        editor.putBoolean("is_logged_in", true);
-                                                        editor.putString("user_email", email);
-                                                        editor.putString("user_name", name);
-                                                        editor.putString("user_role", role);
-                                                        editor.apply();
+        mAuth.signInWithEmailAndPassword(email, password)
+                .addOnCompleteListener(this, task -> {
+                    if (!task.isSuccessful()) {
+                        resetLoginButton();
+                        tvError.setText(describeError(task.getException()));
+                        return;
+                    }
+                    FirebaseUser firebaseUser = mAuth.getCurrentUser();
+                    if (firebaseUser == null) {
+                        resetLoginButton();
+                        tvError.setText("Login failed. Please try again.");
+                        return;
+                    }
+                    loadProfileAndOpenHome(firebaseUser.getUid(), email);
+                });
+    }
 
-                                                        Intent intent = new Intent(LoginActivity.this, HomeActivity.class);
-                                                        intent.putExtra("user_name", name);
-                                                        intent.putExtra("user_email", email);
-                                                        intent.putExtra("user_role", role);
-                                                        startActivity(intent);
-                                                        finish();
-                                                    }
-                                                });
-                                    }
-                                } else {
-                                    tvError.setText("Authentication failed: " + (task.getException() != null ? task.getException().getMessage() : "Unknown error"));
-                                }
-                            }
-                        });
-            }
-        });
+    private void loadProfileAndOpenHome(String uid, String email) {
+        // Profile saved on this phone at register/login, used if Firestore can't be read
+        SharedPreferences profiles = getSharedPreferences(ProfileCache.PREFS, MODE_PRIVATE);
+        String cachedName = profiles.getString(ProfileCache.nameKey(email), null);
+        String cachedRole = profiles.getString(ProfileCache.roleKey(email), null);
 
-        btnGoToRegister.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                Intent intent = new Intent(LoginActivity.this, RegisterActivity.class);
-                startActivity(intent);
-            }
-        });
+        db.collection("users").document(uid).get()
+                .addOnCompleteListener(task -> {
+                    String name = null;
+                    String role = null;
+
+                    if (task.isSuccessful() && task.getResult() != null) {
+                        DocumentSnapshot document = task.getResult();
+                        if (document.exists()) {
+                            name = document.getString("name");
+                            role = document.getString("role");
+                        }
+                    }
+
+                    if (name == null) name = cachedName;
+                    if (role == null) role = cachedRole;
+                    if (name == null) name = email.contains("@") ? email.split("@")[0] : "User";
+                    if (role == null) role = "candidate";
+
+                    ProfileCache.save(LoginActivity.this, email, name, role);
+
+                    SharedPreferences prefs = getSharedPreferences("JobMatchPrefs", MODE_PRIVATE);
+                    prefs.edit()
+                            .putBoolean("is_logged_in", true)
+                            .putString("user_email", email)
+                            .putString("user_name", name)
+                            .putString("user_role", role)
+                            .apply();
+
+                    Intent intent = new Intent(LoginActivity.this, HomeActivity.class);
+                    intent.putExtra("user_name", name);
+                    intent.putExtra("user_email", email);
+                    intent.putExtra("user_role", role);
+                    intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                    startActivity(intent);
+                    finish();
+                });
+    }
+
+    private void sendResetEmail() {
+        String email = etEmail.getText().toString().trim();
+        if (email.isEmpty()) {
+            tvError.setText("Enter your email above, then tap \"Forgot password?\"");
+            return;
+        }
+        mAuth.sendPasswordResetEmail(email)
+                .addOnCompleteListener(this, task -> {
+                    if (task.isSuccessful()) {
+                        tvError.setText("If an account exists for " + email
+                                + ", a password reset email is on its way. Check your inbox and spam folder.");
+                    } else {
+                        tvError.setText(describeError(task.getException()));
+                    }
+                });
+    }
+
+    private void resetLoginButton() {
+        btnLogin.setEnabled(true);
+        btnLogin.setText("Login");
+    }
+
+    static String describeError(Exception e) {
+        if (e instanceof FirebaseNetworkException) {
+            return "No internet connection. Check that the phone or emulator is online and try again.";
+        }
+        if (e instanceof FirebaseTooManyRequestsException) {
+            return "Too many attempts. Wait a few minutes, or reset your password.";
+        }
+        if (e instanceof FirebaseAuthInvalidUserException) {
+            return "No account found for this email, or it was disabled. Create an account first.";
+        }
+        if (e instanceof FirebaseAuthInvalidCredentialsException) {
+            return "Wrong email or password, or no account exists for this email. "
+                    + "Tap \"Forgot password?\" to reset it.";
+        }
+        return "Login failed: " + (e != null && e.getMessage() != null ? e.getMessage() : "unknown error");
     }
 }

@@ -45,7 +45,22 @@
         android:inputType="textPersonName"
         android:autofillHints="name"
         android:layout_marginTop="24dp" />
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="To change your password, enter your current password and a new one (at least 6 characters). Leave both empty to keep it."
+        android:textSize="13sp"
+        android:textColor="@android:color/darker_gray"
+        android:layout_marginTop="24dp" />
 
+    <EditText
+        android:id="@+id/etCurrentPassword"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:hint="Current Password"
+        android:inputType="textPassword"
+        android:autofillHints="password"
+        android:layout_marginTop="8dp" />
     <EditText
         android:id="@+id/etEditPassword"
         android:layout_width="match_parent"
